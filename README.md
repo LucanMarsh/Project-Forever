@@ -66,7 +66,7 @@ AutoModpack downloads the rest of the mods from the server.
 2. Ask Lucan for the server address. It ends in a long code, which lets AutoModpack check that it has reached the right
    server.
 3. Go to **Multiplayer**, then **Add Server**. Paste the whole address, including the code.
-4. Join the server. If it is off, the first try fails and turns it on. Wait a few minutes, then try again.
+4. Join the server. If it is off, the first try fails and turns it on. Wait a minute or two, then try again.
 5. AutoModpack shows the mods it wants to download. It warns that one wasn't found on Modrinth or CurseForge. That one
    should be `project-forever.jar`, our own mod. Tick **Trust this modpack from now on** so later updates install by
    themselves, then accept the download.
@@ -79,7 +79,7 @@ Open your inventory. If you see three small tabs at the top left, you're done.
 
 | What you see | What to do |
 |---|---|
-| Can't connect | The server is starting. Wait a few minutes and try again |
+| Can't connect | The server is starting. Wait a minute or two and try again |
 | "Install the AutoModpack mod to get this server's modpack!" | You opened the normal profile, or the file isn't in `mods`. Choose the **Fabric** profile and check step 2 |
 | "You are not white-listed on this server!" | Ask Lucan to check your Minecraft name |
 | AutoModpack asks for a fingerprint | Paste the part of the address after `#amp2=` |
@@ -126,8 +126,8 @@ and AutoModpack.
   private: anyone who looks it up can turn the server on, which costs money. To print the full address to give a player,
   type `amp invite <address>` as a server command.
 - **It turns itself on** when Minecraft looks up that address, including from the multiplayer server list. The first try
-  fails while it starts, so try again after a few minutes. `start` does the same by hand.
-- **It turns itself off** after about 15 minutes with nobody connected.
+  fails while it starts, so try again after a minute or two. `start` does the same by hand.
+- **It turns itself off** about 5 minutes after the last player leaves, or about 10 minutes after starting if nobody joins.
 - **Cost:** a stopped machine isn't charged for running time, but its 20 GB disk still is.
 - **Updating the mod:** rebuild, then run `install` again. It backs up the world first and keeps the last 3 backups on the
   machine. Your games download the new version the next time you open them.

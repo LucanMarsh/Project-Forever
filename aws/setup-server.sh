@@ -123,7 +123,7 @@ TimeoutStopSec=120
 WantedBy=multi-user.target
 EOF
 
-# Every 5 minutes: after 3 checks in a row with nobody connected, power off. EC2 then stops billing for compute.
+# Every minute, from 5 minutes after starting: after 5 checks in a row with nobody connected, power off. EC2 then stops billing for compute.
 cat > /usr/local/bin/minecraft-idle-check <<'EOF'
 #!/bin/bash
 count_file=/run/minecraft-idle-count
@@ -133,8 +133,8 @@ if [[ -n $(ss -Htn state established '( sport = :25565 )') || -n $(who) ]]; then
 fi
 count=$(( $(cat "$count_file" 2>/dev/null || echo 0) + 1 ))
 echo "$count" > "$count_file"
-if (( count >= 3 )); then
-  echo "Nobody connected for 3 checks, powering off"
+if (( count >= 5 )); then
+  echo "Nobody connected for 5 checks, powering off"
   systemctl poweroff
 fi
 EOF
@@ -151,11 +151,12 @@ EOF
 
 cat > /etc/systemd/system/minecraft-idle.timer <<'EOF'
 [Unit]
-Description=Check for players every 5 minutes
+Description=Check for players every minute
 
 [Timer]
-OnActiveSec=10min
-OnUnitActiveSec=5min
+OnActiveSec=5min
+OnUnitActiveSec=1min
+AccuracySec=1s
 
 [Install]
 WantedBy=timers.target
@@ -163,6 +164,7 @@ EOF
 
 systemctl daemon-reload
 systemctl enable -q --now minecraft.service minecraft-idle.timer
+systemctl restart minecraft-idle.timer
 
 echo "Starting the server"
 run=$(systemctl show -p InvocationID --value minecraft)
