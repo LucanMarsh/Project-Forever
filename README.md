@@ -17,6 +17,7 @@ After the 20 days without armour, each wait is about 1.6 times the one before.
 - **Counting days:** time counts only while 2 players are online. A night you sleep through counts in full.
 - **Always allowed:** elytra, shields, pumpkins and mob heads. Horse and wolf armour is not restricted.
 - **Fireworks:** 10 per player. Rockets inside bundles and shulker boxes you carry count too. Extra rockets go back in the open chest, or on the ground.
+- **Enchanted books:** villagers never offer them. Librarians offer their other trades instead.
 - **Inventory tabs:** three small tabs at the top left of your survival inventory. Hover over one for details.
   - Days until the next armour. Red means paused.
   - Days played together.

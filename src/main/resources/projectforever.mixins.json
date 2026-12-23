@@ -3,10 +3,12 @@
 	"package": "com.projectforever.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"AbstractVillagerMixin",
 		"EquippableMixin",
 		"InventoryMixin",
 		"LivingEntityMixin",
-		"SlotMixin"
+		"SlotMixin",
+		"VillagerTradeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

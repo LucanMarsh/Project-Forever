@@ -9,7 +9,8 @@
 			"com.projectforever.test.DayTests",
 			"com.projectforever.test.ArmorTests",
 			"com.projectforever.test.FireworkTests",
-			"com.projectforever.test.DeathTests"
+			"com.projectforever.test.DeathTests",
+			"com.projectforever.test.TradeTests"
 		],
 		"fabric-client-gametest": [
 			"com.projectforever.test.ScreenTest"
