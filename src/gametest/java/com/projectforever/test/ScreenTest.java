@@ -30,8 +30,9 @@ public class ScreenTest implements FabricClientGameTest {
 				inventoryPicture(context, "1-alone-paused");
 
 				server.runCommand("gamerule immediate_respawn true");
-				server.runCommand("kill @a");
+				server.runCommand("execute as @a at @s run summon creeper ~1 ~ ~ {ignited:1b,Fuse:1,ExplosionRadius:10b}");
 				context.waitTicks(40);
+				context.takeScreenshot("0-creeper-achievement");
 				server.runOnServer(s -> {
 					ServerPlayer friend = TestPlayers.join(s, "LongestNameEver1");
 					friend.awardStat(Stats.DEATHS, 12);

@@ -5,12 +5,16 @@
 	"name": "Project Forever tests",
 	"environment": "*",
 	"entrypoints": {
+		"main": [
+			"com.projectforever.test.TestSettings"
+		],
 		"fabric-gametest": [
 			"com.projectforever.test.DayTests",
 			"com.projectforever.test.ArmorTests",
 			"com.projectforever.test.FireworkTests",
 			"com.projectforever.test.DeathTests",
-			"com.projectforever.test.TradeTests"
+			"com.projectforever.test.TradeTests",
+			"com.projectforever.test.FirstDeathTests"
 		],
 		"fabric-client-gametest": [
 			"com.projectforever.test.ScreenTest"

@@ -1,0 +1,17 @@
+{
+  "parent": "projectforever:root",
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:creeper_head"
+    },
+    "title": "Aw Man",
+    "description": "Lucan's first death was a creeper, so Leif gets a suspicious stew",
+    "frame": "challenge",
+    "hidden": true
+  }
+}

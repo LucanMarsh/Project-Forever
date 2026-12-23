@@ -2,7 +2,6 @@ package com.projectforever;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
-import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -15,7 +14,6 @@ import org.jspecify.annotations.Nullable;
 /** Counts the Minecraft time that passes while enough players are online, and announces each unlock. */
 public final class DayTracker {
 	private static final Identifier ROOT_ADVANCEMENT = ProjectForever.id("root");
-	private static final String CRITERION = "unlocked";
 	private static final int SYNC_INTERVAL_TICKS = 20;
 	private static volatile @Nullable DayTracker current;
 
@@ -48,6 +46,10 @@ public final class DayTracker {
 	public static @Nullable Milestones currentMilestones() {
 		DayTracker tracker = current;
 		return tracker == null ? null : tracker.milestones;
+	}
+
+	public ModConfig config() {
+		return this.config;
 	}
 
 	public void tick() {
@@ -128,20 +130,9 @@ public final class DayTracker {
 
 	/** Makes the player's advancements match the unlocked stages. Granting one shows the achievement popup. */
 	private void syncAdvancements(ServerPlayer player) {
-		this.setAdvancement(player, ROOT_ADVANCEMENT, true);
+		Achievements.set(player, ROOT_ADVANCEMENT, true);
 		for (Stage stage : Stage.values()) {
-			this.setAdvancement(player, stage.advancement(), this.milestones.isUnlocked(stage));
-		}
-	}
-
-	private void setAdvancement(ServerPlayer player, Identifier id, boolean unlocked) {
-		AdvancementHolder advancement = this.server.getAdvancements().get(id);
-		if (advancement == null) {
-			ProjectForever.LOGGER.error("Advancement {} is missing from the mod's data", id);
-		} else if (unlocked) {
-			player.getAdvancements().award(advancement, CRITERION);
-		} else {
-			player.getAdvancements().revoke(advancement, CRITERION);
+			Achievements.set(player, stage.advancement(), this.milestones.isUnlocked(stage));
 		}
 	}
 

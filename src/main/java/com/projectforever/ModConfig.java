@@ -18,10 +18,20 @@ import net.fabricmc.loader.api.FabricLoader;
  * @param playersRequired how many players must be online for time to count
  * @param unlockDays      the day together on which each armour unlocks, keyed by {@link Stage#id}
  * @param maxFireworks    most firework rockets a player may carry
+ * @param lucan           Lucan's Minecraft name, for {@link FirstDeaths}; blank turns those rules off
+ * @param leif            Leif's Minecraft name, likewise
  */
-public record ModConfig(int playersRequired, Map<String, Integer> unlockDays, int maxFireworks) {
-	private static final ModConfig DEFAULT = new ModConfig(2, defaultUnlockDays(), 10);
+public record ModConfig(int playersRequired, Map<String, Integer> unlockDays, int maxFireworks, String lucan, String leif) {
+	private static final String DEFAULT_LUCAN = "Player0";
+	private static final String DEFAULT_LEIF = "Player1";
+	private static final ModConfig DEFAULT = new ModConfig(2, defaultUnlockDays(), 10, DEFAULT_LUCAN, DEFAULT_LEIF);
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+	/** Files written before the names were added do not have them, so those use the defaults. */
+	public ModConfig {
+		lucan = lucan == null ? DEFAULT_LUCAN : lucan;
+		leif = leif == null ? DEFAULT_LEIF : leif;
+	}
 
 	/** Loads the settings, writing the defaults first if there is no file yet. A broken file stops startup. */
 	public static ModConfig load() {

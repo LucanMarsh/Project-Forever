@@ -18,6 +18,8 @@ After the 20 days without armour, each wait is about 1.6 times the one before.
 - **Always allowed:** elytra, shields, pumpkins and mob heads. Horse and wolf armour is not restricted.
 - **Fireworks:** 10 per player. Rockets inside bundles and shulker boxes you carry count too. Extra rockets go back in the open chest, or on the ground.
 - **Enchanted books:** villagers never offer them. Librarians offer their other trades instead.
+- **First deaths:** if Lucan's first death is a creeper, Leif gets a suspicious stew. If Leif's first death is a baby zombie,
+  Lucan gets one. Both players get a hidden achievement.
 - **Inventory tabs:** three small tabs at the top left of your survival inventory. Hover over one for details.
   - Days until the next armour. Red means paused.
   - Days played together.
@@ -101,9 +103,13 @@ Each armour must unlock later than the one before it, or the server will not sta
     "diamond": 180,
     "netherite": 295
   },
-  "maxFireworks": 10
+  "maxFireworks": 10,
+  "lucan": "Player0",
+  "leif": "Player1"
 }
 ```
+
+`lucan` and `leif` are your Minecraft names, for the first death achievements. Update them if either of you changes name.
 
 To move an armour type to another stage, edit the lists in `src/main/resources/data/projectforever/tags/item/` and rebuild.
 

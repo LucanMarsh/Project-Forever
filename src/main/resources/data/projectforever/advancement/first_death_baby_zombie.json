@@ -1,0 +1,17 @@
+{
+  "parent": "projectforever:root",
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:zombie_head"
+    },
+    "title": "Beaten by a Baby",
+    "description": "Leif's first death was a baby zombie, so Lucan gets a suspicious stew",
+    "frame": "challenge",
+    "hidden": true
+  }
+}
