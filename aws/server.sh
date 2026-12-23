@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the Minecraft server on EC2 from your Mac. Needs the AWS CLI, signed in to the account that pays.
+# Runs the Minecraft server on EC2 from your Mac. Needs the AWS CLI. Asks you to sign in when needed.
 #   ./aws/server.sh create                    make the machine (once)
 #   ./aws/server.sh install <you> <friend>    install, or update after a rebuild
 #   ./aws/server.sh start | stop | ip
@@ -8,12 +8,24 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-export AWS_REGION=${AWS_REGION:-us-west-2} AWS_PAGER=""
-INSTANCE_TYPE=${INSTANCE_TYPE:-c8g.large}
+# Always uses its own sign-in, so it never picks up another AWS account set up on this Mac.
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+export AWS_PROFILE=minecraft AWS_REGION=${AWS_REGION:-us-west-2} AWS_PAGER=""
+# Needs an Intel or AMD type (create uses an x86_64 image) with at least 8 GB, since Minecraft gets 5 GB.
+INSTANCE_TYPE=${INSTANCE_TYPE:-m8a.large}
+ACCOUNT=000000000000
 NAME=minecraft-server
 KEY=~/.ssh/$NAME.pem
 
 die() { echo "$*" >&2; exit 1; }
+
+# Signs in if needed, and refuses to run in any AWS account but the one that holds the server.
+sign_in() {
+  local account
+  aws sts get-caller-identity &> /dev/null || aws login
+  account=$(aws sts get-caller-identity --query Account --output text)
+  [[ $account == "$ACCOUNT" ]] || die "Signed in to AWS account $account, but the server belongs in $ACCOUNT. Run: aws login --profile $AWS_PROFILE"
+}
 
 instance_field() {
   aws ec2 describe-instances --query "Reservations[].Instances[].[$1]" --output text \
@@ -73,7 +85,7 @@ create() {
   fi
 
   aws ec2 run-instances --instance-type "$INSTANCE_TYPE" --key-name "$NAME" --security-group-ids "$group" \
-    --image-id resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 \
+    --image-id resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 \
     --instance-initiated-shutdown-behavior stop \
     --metadata-options HttpTokens=required \
     --block-device-mappings 'DeviceName=/dev/xvda,Ebs={VolumeSize=20,VolumeType=gp3,Encrypted=true,DeleteOnTermination=false}' \
@@ -117,6 +129,10 @@ backup() {
   mv "$file.part" "$file"
   echo "Saved $file"
 }
+
+case ${1:-} in
+  create|install|start|stop|ip|backup|ssh) sign_in ;;
+esac
 
 case ${1:-} in
   create) create ;;

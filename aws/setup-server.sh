@@ -5,7 +5,7 @@ set -euo pipefail
 
 MC_VERSION=$1 LOADER_VERSION=$2 MOD_JAR=$3 OWNER=$4 FRIEND=$5
 INSTALLER_VERSION=2.0.1
-LIBRARY_MODS="fabric-api lithium ferrite-core"
+LIBRARY_MODS="fabric-api lithium ferrite-core chunky"
 DIR=/opt/minecraft
 
 # Downloads the newest release of a Modrinth mod for this Minecraft version and checks its hash.
@@ -69,7 +69,7 @@ max-players=2
 white-list=true
 enforce-whitelist=true
 view-distance=10
-simulation-distance=8
+simulation-distance=6
 EOF
 fi
 chown -R minecraft:minecraft "$DIR"
@@ -96,7 +96,7 @@ After=network-online.target minecraft.socket
 [Service]
 User=minecraft
 WorkingDirectory=/opt/minecraft
-ExecStart=/usr/bin/java -Xms2560M -Xmx2560M -jar fabric-server.jar nogui
+ExecStart=/usr/bin/java -Xms5G -Xmx5G -XX:+UseG1GC -jar fabric-server.jar nogui
 Sockets=minecraft.socket
 StandardInput=socket
 StandardOutput=journal

@@ -44,7 +44,11 @@ Both of you need the mod to see the tabs. Joining without it has not been tested
 ## Run the server on AWS
 
 `aws/server.sh` runs the server on an EC2 machine from your Mac. You need the [AWS CLI](https://aws.amazon.com/cli/),
-signed in to the account that will pay, and the mod built (see [Build and test](#build-and-test)).
+version 2.32 or newer, and the mod built (see [Build and test](#build-and-test)).
+
+The script uses its own AWS sign-in, a profile named `minecraft`, so it stays separate from any other account on your
+Mac. It opens your browser when you need to sign in. A sign-in lasts up to 12 hours. It only runs in
+the AWS account set as `ACCOUNT` in the script.
 
 Create the machine once. It shows the AWS account and asks before creating anything:
 
@@ -59,7 +63,7 @@ Install the server with both Minecraft player names. It asks you to accept the
 ./aws/server.sh install YourName FriendName
 ```
 
-Only those two players can join, and the first one is the operator. It also installs Fabric API, Lithium and FerriteCore.
+Only those two players can join, and the first one is the operator. It also installs Fabric API, Lithium, FerriteCore and Chunky.
 
 | Command | What it does |
 |---|---|
@@ -74,8 +78,8 @@ Only those two players can join, and the first one is the operator. It also inst
 - **Cost:** a stopped machine isn't charged for running time, but its 20 GB disk still is.
 - **Updating the mod:** rebuild, then run `install` again. It backs up the world first and keeps the last 3 backups on the
   machine. Both of you need the new jar too.
-- **Region and size:** `us-west-2` and `c8g.large`. Set `AWS_REGION` or `INSTANCE_TYPE` to change them. Use the same
-  `AWS_REGION` for every command.
+- **Region and size:** `us-west-2` and `m8a.large`. Set `AWS_REGION` or `INSTANCE_TYPE` to change them. Use the same
+  `AWS_REGION` for every command, and an Intel or AMD type with at least 8 GB of memory.
 
 To type a server command, open a terminal with `./aws/server.sh ssh`. This one asks for the day count, then shows the reply
 in the server log:
