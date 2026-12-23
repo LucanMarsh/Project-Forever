@@ -1,0 +1,16 @@
+{
+  "parent": "projectforever:gold",
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:chainmail_chestplate"
+    },
+    "title": "Chainmail Age",
+    "description": "Chainmail armour unlocked",
+    "frame": "challenge"
+  }
+}

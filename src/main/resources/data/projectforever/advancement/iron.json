@@ -1,0 +1,16 @@
+{
+  "parent": "projectforever:chainmail",
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_chestplate"
+    },
+    "title": "Iron Age",
+    "description": "Iron armour and turtle shells unlocked",
+    "frame": "challenge"
+  }
+}

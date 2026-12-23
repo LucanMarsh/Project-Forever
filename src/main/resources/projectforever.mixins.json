@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "com.projectforever.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"EquippableMixin",
+		"InventoryMixin",
+		"LivingEntityMixin",
+		"SlotMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

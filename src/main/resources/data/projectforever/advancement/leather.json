@@ -1,0 +1,16 @@
+{
+  "parent": "projectforever:root",
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:leather_chestplate"
+    },
+    "title": "Leather Age",
+    "description": "Leather armour unlocked",
+    "frame": "challenge"
+  }
+}

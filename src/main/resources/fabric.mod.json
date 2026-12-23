@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "projectforever",
+	"version": "${version}",
+	"name": "Project Forever",
+	"description": "Armour unlocks based on how many Minecraft days you have survived together.",
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.projectforever.ProjectForever"
+		],
+		"client": [
+			"com.projectforever.client.ProjectForeverClient"
+		]
+	},
+	"mixins": [
+		"projectforever.mixins.json",
+		{
+			"config": "projectforever.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4.1",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

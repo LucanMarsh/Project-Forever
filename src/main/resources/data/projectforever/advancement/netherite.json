@@ -1,0 +1,16 @@
+{
+  "parent": "projectforever:diamond",
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:netherite_chestplate"
+    },
+    "title": "Netherite Age",
+    "description": "Netherite armour unlocked",
+    "frame": "challenge"
+  }
+}

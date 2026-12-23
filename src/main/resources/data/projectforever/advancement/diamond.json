@@ -1,0 +1,16 @@
+{
+  "parent": "projectforever:iron",
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:diamond_chestplate"
+    },
+    "title": "Diamond Age",
+    "description": "Diamond armour unlocked",
+    "frame": "challenge"
+  }
+}

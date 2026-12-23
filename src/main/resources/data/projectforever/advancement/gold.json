@@ -1,0 +1,16 @@
+{
+  "parent": "projectforever:copper",
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:golden_chestplate"
+    },
+    "title": "Gold Age",
+    "description": "Gold armour unlocked",
+    "frame": "challenge"
+  }
+}

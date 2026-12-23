@@ -1,0 +1,16 @@
+{
+  "parent": "projectforever:leather",
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:copper_chestplate"
+    },
+    "title": "Copper Age",
+    "description": "Copper armour unlocked",
+    "frame": "challenge"
+  }
+}
