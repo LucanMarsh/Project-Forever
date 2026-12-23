@@ -66,7 +66,7 @@ Resources:
                   return "Domain name (once a year)"
               if service == "Amazon Route 53":
                   return "Domain hosting"
-              for text, name in (("BoxUsage", "Server running time"), ("EBS:", "World storage"), ("PublicIPv4", "Internet address")):
+              for text, name in (("BoxUsage", "Server running time"), ("EBS:", "World storage"), ("PublicIPv4", "IP address")):
                   if text in usage:
                       return name
               return "Data transfer and other"
@@ -74,11 +74,13 @@ Resources:
           def report(start, end):
               only = {"And": [{"Not": matches("RECORD_TYPE", "Tax")}, {"Or": [
                   {"And": [matches("REGION", os.environ["SERVER_REGION"]), matches("SERVICE", *SERVER)]}, matches("SERVICE", *DOMAIN)]}]}
-              lines, hours = defaultdict(Decimal), Decimal(0)
+              lines = defaultdict(Decimal, {"Server running time": Decimal(0), "IP address": Decimal(0)})
+              hours = dict.fromkeys(lines, Decimal(0))
               for (service, usage), cost, quantity in costs(start, end, ["SERVICE", "USAGE_TYPE"], only):
-                  lines[label(service, usage)] += cost
-                  if "BoxUsage" in usage:
-                      hours += quantity
+                  name = label(service, usage)
+                  lines[name] += cost
+                  if name in hours:
+                      hours[name] += quantity
               # AWS gives one tax figure for the whole account, so this takes the server's share of it.
               account = {keys[0]: cost for keys, cost, _ in costs(start, end, ["RECORD_TYPE"])}
               tax, subtotal, before_tax = account.pop("Tax", Decimal(0)), sum(lines.values()), sum(account.values())
@@ -92,7 +94,8 @@ Resources:
               last = end - timedelta(days=1)
               body = [f"Minecraft server costs, {start:%B} {start.day} to {last.day}, {start.year}", "",
                       f"Each person's half: ${each} USD", f"Total: ${total} USD", "",
-                      *(f"- {name}: ${cost}" for name, cost in rows if cost), "", f"The server ran for {hours:.1f} hours."]
+                      *(f"- {name} ({hours[name]:.1f} hours): ${cost}" if name in hours else f"- {name}: ${cost}"
+                        for name, cost in rows if cost or name in hours)]
               return f"Minecraft costs for {start:%B %Y}: ${each} each", "\n".join(body)
 
           def handler(event, context):
