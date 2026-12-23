@@ -38,72 +38,54 @@ After the 20 days without armour, each wait is about 1.6 times the one before.
 
 Both of you need the mod to see the tabs. Joining without it has not been tested.
 
-## Install on Lightsail
+## Run the server on AWS
 
-Use an Ubuntu instance with at least 4 GB of memory. In its **Networking** tab, attach a static IP and open TCP port 25565.
+`aws/server.sh` runs the server on an EC2 machine from your Mac. You need the [AWS CLI](https://aws.amazon.com/cli/),
+signed in to the account that will pay, and the mod built (see [Build and test](#build-and-test)).
 
-Copy the two jars from above to the server's home folder, then run this on the server:
-
-```bash
-sudo apt update && sudo apt install -y openjdk-25-jre-headless
-sudo useradd --system --create-home --home-dir /opt/minecraft minecraft
-sudo -u minecraft mkdir -p /opt/minecraft/mods
-sudo install -o minecraft -g minecraft -m 644 project-forever-*.jar fabric-api-*.jar /opt/minecraft/mods/
-sudo -u minecraft curl -fLo /opt/minecraft/fabric-server.jar \
-  https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/2.0.1/server/jar
-```
-
-Read the [Minecraft EULA](https://aka.ms/MinecraftEULA). If you accept it:
+Create the machine once. It shows the AWS account and asks before creating anything:
 
 ```bash
-echo "eula=true" | sudo -u minecraft tee /opt/minecraft/eula.txt
+./aws/server.sh create
 ```
 
-Start it once by hand to set who can join. This opens the server console:
+Install the server with both Minecraft player names. It asks you to accept the
+[Minecraft EULA](https://aka.ms/MinecraftEULA), then prints the address to join:
 
 ```bash
-sudo -u minecraft sh -c 'cd /opt/minecraft && java -Xmx3G -jar fabric-server.jar nogui'
+./aws/server.sh install YourName FriendName
 ```
 
-When the log says `Done`, type these with your own player names. `op` lets you use `/days set`. `stop` saves and closes:
+Only those two players can join, and the first one is the operator. It also installs Fabric API, Lithium and FerriteCore.
 
-```
-whitelist on
-whitelist add YourName
-whitelist add FriendName
-op YourName
-stop
-```
+| Command | What it does |
+|---|---|
+| `./aws/server.sh start` | Starts the machine and prints the address |
+| `./aws/server.sh stop` | Saves the world and stops the machine |
+| `./aws/server.sh ip` | Prints the address |
+| `./aws/server.sh backup` | Copies the world and settings to `~/minecraft-backups` |
+| `./aws/server.sh ssh` | Opens a terminal on the machine |
 
-Create the service so the server starts on boot and saves the world when it stops:
+- **It turns itself off** after about 15 minutes with nobody connected. Run `start` before you play.
+- **The address changes** each time the machine starts, so send your friend the new one.
+- **Cost:** a stopped machine isn't charged for running time, but its 20 GB disk still is.
+- **Updating the mod:** rebuild, then run `install` again. It backs up the world first and keeps the last 3 backups on the
+  machine. Both of you need the new jar too.
+- **Region and size:** `us-west-2` and `c8g.large`. Set `AWS_REGION` or `INSTANCE_TYPE` to change them. Use the same
+  `AWS_REGION` for every command.
+
+To type a server command, open a terminal with `./aws/server.sh ssh`. This one asks for the day count, then shows the reply
+in the server log:
 
 ```bash
-sudo tee /etc/systemd/system/minecraft.service > /dev/null <<'EOF'
-[Unit]
-Description=Minecraft server
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=minecraft
-WorkingDirectory=/opt/minecraft
-ExecStart=/usr/bin/java -Xms1G -Xmx3G -jar fabric-server.jar nogui
-Restart=on-failure
-SuccessExitStatus=143
-TimeoutStopSec=120
-
-[Install]
-WantedBy=multi-user.target
-EOF
-sudo systemctl enable --now minecraft
-journalctl -u minecraft -f
+echo "days" | sudo tee /run/minecraft.stdin
+sudo journalctl -u minecraft -n 5
 ```
-
-The server is ready when the log says `Done`. Join with the instance's static IP.
 
 ## Settings
 
-`config/projectforever.json` in the server folder, created on first start. Restart after changing it.
+`/opt/minecraft/config/projectforever.json` on the server, created on first start. After changing it, run
+`sudo systemctl restart minecraft`.
 Each armour must unlock later than the one before it, or the server will not start.
 
 ```json
