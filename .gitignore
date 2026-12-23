@@ -45,3 +45,8 @@ replay_*.log
 .claude/
 run/
 run-*/
+
+# private settings and notes
+aws/settings.env
+reports/
+research_notes/

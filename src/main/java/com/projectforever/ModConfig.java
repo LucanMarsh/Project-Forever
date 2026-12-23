@@ -22,15 +22,13 @@ import net.fabricmc.loader.api.FabricLoader;
  * @param leif            Leif's Minecraft name, likewise
  */
 public record ModConfig(int playersRequired, Map<String, Integer> unlockDays, int maxFireworks, String lucan, String leif) {
-	private static final String DEFAULT_LUCAN = "Player0";
-	private static final String DEFAULT_LEIF = "Player1";
-	private static final ModConfig DEFAULT = new ModConfig(2, defaultUnlockDays(), 10, DEFAULT_LUCAN, DEFAULT_LEIF);
+	private static final ModConfig DEFAULT = new ModConfig(2, defaultUnlockDays(), 10, "", "");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-	/** Files written before the names were added do not have them, so those use the defaults. */
+	/** Files written before the names were added do not have them, so those are blank. */
 	public ModConfig {
-		lucan = lucan == null ? DEFAULT_LUCAN : lucan;
-		leif = leif == null ? DEFAULT_LEIF : leif;
+		lucan = lucan == null ? "" : lucan;
+		leif = leif == null ? "" : leif;
 	}
 
 	/** Loads the settings, writing the defaults first if there is no file yet. A broken file stops startup. */

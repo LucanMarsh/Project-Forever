@@ -63,19 +63,15 @@ AutoModpack downloads the rest of the mods from the server.
 ### 3. Join
 
 1. Open the Minecraft Launcher, choose the **Fabric** profile next to the Play button, then click **Play**.
-2. Go to **Multiplayer**, then **Add Server**. Paste this whole line as the server address:
-
-   ```text
-   <server address>
-   ```
-
-   The long code lets AutoModpack check that it has reached the right server.
-3. Join the server. If it is off, the first try fails and turns it on. Wait a few minutes, then try again.
-4. AutoModpack shows the mods it wants to download. It warns that one wasn't found on Modrinth or CurseForge. That one
+2. Ask Lucan for the server address. It ends in a long code, which lets AutoModpack check that it has reached the right
+   server.
+3. Go to **Multiplayer**, then **Add Server**. Paste the whole address, including the code.
+4. Join the server. If it is off, the first try fails and turns it on. Wait a few minutes, then try again.
+5. AutoModpack shows the mods it wants to download. It warns that one wasn't found on Modrinth or CurseForge. That one
    should be `project-forever.jar`, our own mod. Tick **Trust this modpack from now on** so later updates install by
    themselves, then accept the download.
-5. When it finishes, close the game.
-6. Open the **Fabric** profile again and join.
+6. When it finishes, close the game.
+7. Open the **Fabric** profile again and join.
 
 Open your inventory. If you see three small tabs at the top left, you're done.
 
@@ -97,7 +93,9 @@ version 2.32 or newer, and the mod built (see [Build and test](#build-and-test))
 
 The script uses its own AWS sign-in, a profile named `minecraft`, so it stays separate from any other account on your
 Mac. It opens your browser when you need to sign in. A sign-in lasts up to 12 hours. It only runs in
-the AWS account set as `ACCOUNT` in the script.
+the AWS account set in `aws/settings.env`.
+
+Copy `aws/settings.example.env` to `aws/settings.env` and fill in your account number. Git ignores that file.
 
 Create the machine once. It shows the AWS account and asks before creating anything:
 
@@ -124,7 +122,9 @@ and AutoModpack.
 | `./aws/server.sh backup` | Copies the world, settings and server identity to `~/minecraft-backups` |
 | `./aws/server.sh ssh` | Opens a terminal on the machine |
 
-- **Address:** `example.com`. The machine points it at itself each time it starts.
+- **Address:** the domain set as `DOMAIN` in `aws/settings.env`. The machine points it at itself each time it starts. Keep it
+  private: anyone who looks it up can turn the server on, which costs money. To print the full address to give a player,
+  type `amp invite <address>` as a server command.
 - **It turns itself on** when Minecraft looks up that address, including from the multiplayer server list. The first try
   fails while it starts, so try again after a few minutes. `start` does the same by hand.
 - **It turns itself off** after about 15 minutes with nobody connected.
@@ -166,12 +166,12 @@ Each armour must unlock later than the one before it, or the server will not sta
     "netherite": 295
   },
   "maxFireworks": 10,
-  "lucan": "Player0",
-  "leif": "Player1"
+  "lucan": "",
+  "leif": ""
 }
 ```
 
-`lucan` and `leif` are your Minecraft names, for the first death achievements. Update them if either of you changes name.
+`lucan` and `leif` are your Minecraft names, for the first death achievements. While they are blank, those are off.
 
 To move an armour type to another stage, edit the lists in `src/main/resources/data/projectforever/tags/item/` and rebuild.
 

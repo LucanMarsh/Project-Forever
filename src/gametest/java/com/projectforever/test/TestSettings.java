@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Writes the settings for the test server. Leif's name is left out, as in files from before it was a setting. */
+/** Writes the settings for the test server. */
 public class TestSettings implements ModInitializer {
 	/** The name the game gives the real client in {@link ScreenTest}. */
 	static final String LUCAN = "Player0";
@@ -24,9 +24,10 @@ public class TestSettings implements ModInitializer {
 				  "playersRequired": 2,
 				  "unlockDays": {"leather": 20, "copper": 30, "gold": 45, "chainmail": 70, "iron": 110, "diamond": 180, "netherite": 295},
 				  "maxFireworks": 10,
-				  "lucan": "%s"
+				  "lucan": "%s",
+				  "leif": "%s"
 				}
-				""".formatted(LUCAN));
+				""".formatted(LUCAN, LEIF));
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}

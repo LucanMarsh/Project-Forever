@@ -14,8 +14,9 @@ unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
 export AWS_PROFILE=minecraft AWS_REGION=${AWS_REGION:-us-west-2} AWS_PAGER=""
 # Needs an Intel or AMD type (create uses an x86_64 image) with at least 8 GB, since Minecraft gets 5 GB.
 INSTANCE_TYPE=${INSTANCE_TYPE:-m8a.large}
-ACCOUNT=000000000000
-DOMAIN=example.com
+ACCOUNT='' DOMAIN=''
+# Sets ACCOUNT and DOMAIN. Not in Git, so they stay private.
+[[ ! -f aws/settings.env ]] || source aws/settings.env
 NAME=minecraft-server
 KEY=~/.ssh/$NAME.pem
 
@@ -24,6 +25,7 @@ die() { echo "$*" >&2; exit 1; }
 # Signs in if needed, and refuses to run in any AWS account but the one that holds the server.
 sign_in() {
   local account
+  [[ $ACCOUNT =~ ^[0-9]{12}$ ]] || die "Copy aws/settings.example.env to aws/settings.env and fill it in."
   aws sts get-caller-identity &> /dev/null || aws login
   account=$(aws sts get-caller-identity --query Account --output text)
   [[ $account == "$ACCOUNT" ]] || die "Signed in to AWS account $account, but the server belongs in $ACCOUNT. Run: aws login --profile $AWS_PROFILE"
@@ -119,6 +121,7 @@ install_server() {
 # Needs the domain registered in this account with Route 53, which creates its hosted zone.
 set_up_address() {
   local id ip zone log_arn profile_arn
+  [[ $DOMAIN == *.* ]] || die "Set DOMAIN in aws/settings.env first."
   id=$(instance_id)
   ip=$(address)
   zone=$(aws route53 list-hosted-zones-by-name --dns-name "$DOMAIN" --max-items 1 \
