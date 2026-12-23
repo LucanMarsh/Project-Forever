@@ -1,0 +1,148 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Emails last month's Minecraft costs, split between two players, on the 2nd of each month.
+  Deployed by server.sh in us-east-1, where Cost Explorer runs.
+
+Parameters:
+  Email: {Type: String}
+  ServerRegion: {Type: String}
+
+Resources:
+  Topic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: Minecraft costs
+      Subscription: [{Protocol: email, Endpoint: !Ref Email}]
+
+  # AWS can take a day to finish counting a month, so this waits until the 2nd. 15:00 UTC is 9 a.m. at UTC-6.
+  Schedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: cron(0 15 2 * ? *)
+      FlexibleTimeWindow: {Mode: "OFF"}
+      Target:
+        Arn: !GetAtt Function.Arn
+        RoleArn: !GetAtt ScheduleRole.Arn
+
+  Function:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: Emails last month's Minecraft costs
+      Runtime: python3.13
+      Handler: index.handler
+      Timeout: 60
+      Role: !GetAtt FunctionRole.Arn
+      LoggingConfig: {LogGroup: !Ref Log}
+      Environment:
+        Variables:
+          TOPIC: !Ref Topic
+          SERVER_REGION: !Ref ServerRegion
+      Code:
+        ZipFile: |
+          import os
+          from collections import defaultdict
+          from datetime import date, timedelta
+          from decimal import ROUND_HALF_UP, Decimal
+          import boto3
+
+          # In the server's region these count only what the server uses, as long as nothing else runs there.
+          SERVER = ["Amazon Elastic Compute Cloud - Compute", "EC2 - Other", "Amazon Virtual Private Cloud"]
+          DOMAIN = ["Amazon Route 53", "Amazon Registrar"]
+
+          def costs(start, end, group, only=None):
+              query = {"TimePeriod": {"Start": start.isoformat(), "End": end.isoformat()}, "Granularity": "MONTHLY",
+                       "Metrics": ["UnblendedCost", "UsageQuantity"], "GroupBy": [{"Type": "DIMENSION", "Key": k} for k in group]}
+              if only:
+                  query["Filter"] = only
+              result = boto3.client("ce", region_name="us-east-1").get_cost_and_usage(**query)
+              return [(g["Keys"], Decimal(g["Metrics"]["UnblendedCost"]["Amount"]), Decimal(g["Metrics"]["UsageQuantity"]["Amount"]))
+                      for g in result["ResultsByTime"][0]["Groups"]]
+
+          def matches(key, *values):
+              return {"Dimensions": {"Key": key, "Values": list(values)}}
+
+          def label(service, usage):
+              if service == "Amazon Registrar":
+                  return "Domain name (once a year)"
+              if service == "Amazon Route 53":
+                  return "Domain hosting"
+              for text, name in (("BoxUsage", "Server running time"), ("EBS:", "World storage"), ("PublicIPv4", "Internet address")):
+                  if text in usage:
+                      return name
+              return "Data transfer and other"
+
+          def report(start, end):
+              only = {"And": [{"Not": matches("RECORD_TYPE", "Tax")}, {"Or": [
+                  {"And": [matches("REGION", os.environ["SERVER_REGION"]), matches("SERVICE", *SERVER)]}, matches("SERVICE", *DOMAIN)]}]}
+              lines, hours = defaultdict(Decimal), Decimal(0)
+              for (service, usage), cost, quantity in costs(start, end, ["SERVICE", "USAGE_TYPE"], only):
+                  lines[label(service, usage)] += cost
+                  if "BoxUsage" in usage:
+                      hours += quantity
+              # AWS gives one tax figure for the whole account, so this takes the server's share of it.
+              account = {keys[0]: cost for keys, cost, _ in costs(start, end, ["RECORD_TYPE"])}
+              tax, subtotal, before_tax = account.pop("Tax", Decimal(0)), sum(lines.values()), sum(account.values())
+              if tax and before_tax > 0:
+                  lines["Tax (estimate)"] = tax * subtotal / before_tax
+
+              cent = Decimal("0.01")
+              rows = [(name, cost.quantize(cent, ROUND_HALF_UP)) for name, cost in sorted(lines.items(), key=lambda x: -x[1])]
+              total = sum((cost for _, cost in rows), Decimal("0.00"))
+              each = (total / 2).quantize(cent, ROUND_HALF_UP)
+              last = end - timedelta(days=1)
+              body = [f"Minecraft server costs, {start:%B} {start.day} to {last.day}, {start.year}", "",
+                      f"Each person's half: ${each} USD", f"Total: ${total} USD", "",
+                      *(f"- {name}: ${cost}" for name, cost in rows if cost), "", f"The server ran for {hours:.1f} hours."]
+              return f"Minecraft costs for {start:%B %Y}: ${each} each", "\n".join(body)
+
+          def handler(event, context):
+              # Send {"this_month": true} to see this month so far.
+              today = date.today()
+              first = today.replace(day=1)
+              if event.get("this_month"):
+                  start, end = first, today + timedelta(days=1)
+              else:
+                  start, end = (first - timedelta(days=1)).replace(day=1), first
+              subject, body = report(start, end)
+              print(body)
+              if not event.get("preview"):
+                  boto3.client("sns").publish(TopicArn=os.environ["TOPIC"], Subject=subject, Message=body)
+              return body
+
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 90}
+
+  FunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: email-minecraft-costs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ce:GetCostAndUsage, Resource: "*"}
+              - {Effect: Allow, Action: sns:Publish, Resource: !Ref Topic}
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+
+  ScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition: {StringEquals: {"aws:SourceAccount": !Ref AWS::AccountId}}
+      Policies:
+        - PolicyName: run-minecraft-costs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{Effect: Allow, Action: lambda:InvokeFunction, Resource: !GetAtt Function.Arn}]
+
+Outputs:
+  FunctionName: {Value: !Ref Function}

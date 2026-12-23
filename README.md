@@ -116,6 +116,7 @@ and AutoModpack.
 | Command | What it does |
 |---|---|
 | `./aws/server.sh address` | Sets up the domain and automatic start. Needed once |
+| `./aws/server.sh costs` | Sets up the monthly cost email. Needed once |
 | `./aws/server.sh start` | Starts the machine and prints its IP address |
 | `./aws/server.sh stop` | Saves the world and stops the machine |
 | `./aws/server.sh ip` | Prints the IP address |
@@ -129,6 +130,8 @@ and AutoModpack.
   fails while it starts, so try again after a minute or two. `start` does the same by hand.
 - **It turns itself off** about 5 minutes after the last player leaves, or about 10 minutes after starting if nobody joins.
 - **Cost:** a stopped machine isn't charged for running time, but its 20 GB disk still is.
+- **Monthly cost email:** on the 2nd, `EMAIL` in `aws/settings.env` gets last month's costs, split in half. It counts all EC2
+  costs in the server's region and all Route 53 costs in the account, so don't use those for anything else.
 - **Updating the mod:** rebuild, then run `install` again. It backs up the world first and keeps the last 3 backups on the
   machine. Your games download the new version the next time you open them.
 - **Mods sent to players:** AutoModpack sends everything in the server's `mods` folder except Chunky. Its version is fixed in

@@ -3,6 +3,7 @@
 #   ./aws/server.sh create                    make the machine (once)
 #   ./aws/server.sh install <you> <friend>    install, or update after a rebuild
 #   ./aws/server.sh address                   use the domain, and start when someone tries to join (once)
+#   ./aws/server.sh costs                     email last month's costs on the 2nd of each month (once)
 #   ./aws/server.sh start | stop | ip
 #   ./aws/server.sh backup                    copy the world to ~/minecraft-backups
 #   ./aws/server.sh ssh [command]
@@ -14,8 +15,8 @@ unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
 export AWS_PROFILE=minecraft AWS_REGION=${AWS_REGION:-us-west-2} AWS_PAGER=""
 # Needs an Intel or AMD type (create uses an x86_64 image) with at least 8 GB, since Minecraft gets 5 GB.
 INSTANCE_TYPE=${INSTANCE_TYPE:-m8a.large}
-ACCOUNT='' DOMAIN=''
-# Sets ACCOUNT and DOMAIN. Not in Git, so they stay private.
+ACCOUNT='' DOMAIN='' EMAIL=''
+# Sets ACCOUNT, DOMAIN and EMAIL. Not in Git, so they stay private.
 [[ ! -f aws/settings.env ]] || source aws/settings.env
 NAME=minecraft-server
 KEY=~/.ssh/$NAME.pem
@@ -147,6 +148,13 @@ set_up_address() {
   echo "Join at: $DOMAIN"
 }
 
+set_up_costs() {
+  [[ $EMAIL == *@*.* ]] || die "Set EMAIL in aws/settings.env first."
+  aws cloudformation deploy --region us-east-1 --stack-name "$NAME-costs" --template-file aws/costs.yaml \
+    --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset --parameter-overrides "Email=$EMAIL" "ServerRegion=$AWS_REGION"
+  echo "AWS sent an email to $EMAIL. Click the link in it to start getting the costs."
+}
+
 stack_output() {
   aws cloudformation describe-stacks --region us-east-1 --stack-name "$NAME" \
     --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
@@ -169,13 +177,14 @@ backup() {
 }
 
 case ${1:-} in
-  create|install|address|start|stop|ip|backup|ssh) sign_in ;;
+  create|install|address|costs|start|stop|ip|backup|ssh) sign_in ;;
 esac
 
 case ${1:-} in
   create) create ;;
   install) shift; install_server "$@" ;;
   address) set_up_address ;;
+  costs) set_up_costs ;;
   start)
     id=$(instance_id)
     aws ec2 start-instances --instance-ids "$id" > /dev/null
