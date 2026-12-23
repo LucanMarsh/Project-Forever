@@ -22,7 +22,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * If Lucan's first death is a creeper, or Leif's first death is a baby zombie, both get an achievement and the
- * survivor gets a suspicious stew. Stews still owed are saved with the world, in case the survivor is offline or dead.
+ * survivor gets a suspicious stew. If a player's first death is anything else, their achievement can never happen.
+ * Stews still owed are saved with the world, in case the survivor is offline or dead.
  */
 public class FirstDeaths extends SavedData {
 	private static final Codec<FirstDeaths> CODEC = Codec.STRING.xmap(Fate::valueOf, Fate::name).listOf()

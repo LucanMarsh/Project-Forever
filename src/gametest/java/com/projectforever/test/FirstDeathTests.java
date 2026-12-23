@@ -10,7 +10,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.Creeper;
@@ -18,6 +17,7 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public class FirstDeathTests {
 	private static final String CREEPER = "first_death_creeper";
@@ -26,7 +26,7 @@ public class FirstDeathTests {
 	@GameTest
 	public void creeperKillingLucanFirstGivesLeifAStew(GameTestHelper helper) {
 		withBoth(helper, (lucan, leif) -> {
-			blowUp(lucan);
+			blowUp(helper, lucan);
 			check(helper, lucan, CREEPER, true, 0);
 			check(helper, leif, CREEPER, true, 1);
 			ItemStack stew = leif.getInventory().getNonEquipmentItems().stream().filter(item -> item.is(Items.SUSPICIOUS_STEW)).findFirst().orElseThrow();
@@ -39,7 +39,7 @@ public class FirstDeathTests {
 	@GameTest
 	public void babyZombieKillingLeifFirstGivesLucanAStew(GameTestHelper helper) {
 		withBoth(helper, (lucan, leif) -> {
-			biteToDeath(leif, true);
+			biteToDeath(helper, leif, true);
 			check(helper, leif, BABY_ZOMBIE, true, 0);
 			check(helper, lucan, BABY_ZOMBIE, true, 1);
 		});
@@ -48,22 +48,39 @@ public class FirstDeathTests {
 	@GameTest
 	public void otherFirstDeathsGiveNothing(GameTestHelper helper) {
 		withBoth(helper, (lucan, leif) -> {
-			biteToDeath(leif, false);
-			biteToDeath(lucan, true);
+			biteToDeath(helper, leif, false);
+			biteToDeath(helper, lucan, true);
 			checkNothing(helper, lucan, leif);
 		});
 		withBoth(helper, (lucan, leif) -> {
-			blowUp(leif);
+			blowUp(helper, leif);
 			checkNothing(helper, lucan, leif);
 		});
 	}
 
 	@GameTest
-	public void onlyTheFirstDeathCounts(GameTestHelper helper) {
+	public void anotherFirstDeathRulesOutTheAchievementForGood(GameTestHelper helper) {
 		withBoth(helper, (lucan, leif) -> {
-			lucan.awardStat(Stats.DEATHS);
-			blowUp(lucan);
-			checkNothing(helper, lucan, leif);
+			lucan.kill(lucan.level());
+			leif.kill(leif.level());
+			for (int laterDeath = 0; laterDeath < 2; laterDeath++) {
+				lucan = TestPlayers.respawn(lucan);
+				leif = TestPlayers.respawn(leif);
+				blowUp(helper, lucan);
+				biteToDeath(helper, leif, true);
+				checkNothing(helper, lucan, leif);
+			}
+		});
+	}
+
+	@GameTest
+	public void eachPlayerHasTheirOwnFirstDeath(GameTestHelper helper) {
+		withBoth(helper, (lucan, leif) -> {
+			leif.kill(leif.level());
+			leif = TestPlayers.respawn(leif);
+			blowUp(helper, lucan);
+			check(helper, lucan, CREEPER, true, 0);
+			check(helper, leif, CREEPER, true, 1);
 		});
 	}
 
@@ -72,7 +89,7 @@ public class FirstDeathTests {
 		MinecraftServer server = helper.getLevel().getServer();
 		ServerPlayer lucan = TestPlayers.join(server, TestSettings.LUCAN);
 		try {
-			blowUp(lucan);
+			blowUp(helper, lucan);
 			var saved = FirstDeaths.TYPE.codec().encodeStart(JsonOps.INSTANCE, FirstDeaths.of(server)).getOrThrow();
 			helper.assertTrue(saved.toString().contains("CREEPER"), "the stew owed was not saved: " + saved);
 			FirstDeaths.TYPE.codec().parse(JsonOps.INSTANCE, saved).getOrThrow();
@@ -94,14 +111,16 @@ public class FirstDeathTests {
 		try {
 			test.accept(lucan, leif);
 		} finally {
-			server.getPlayerList().remove(lucan);
-			server.getPlayerList().remove(leif);
+			// Respawning replaces the player object, so ask the connection for the current one.
+			server.getPlayerList().remove(lucan.connection.player);
+			server.getPlayerList().remove(leif.connection.player);
 		}
 
 		helper.succeed();
 	}
 
-	private static void blowUp(ServerPlayer player) {
+	private static void blowUp(GameTestHelper helper, ServerPlayer player) {
+		moveIntoTheOpen(helper, player);
 		Creeper creeper = EntityTypes.CREEPER.create(player.level(), EntitySpawnReason.COMMAND);
 		creeper.snapTo(player.getX() + 1, player.getY(), player.getZ());
 		player.setHealth(1);
@@ -109,13 +128,22 @@ public class FirstDeathTests {
 		requireDead(player);
 	}
 
-	private static void biteToDeath(ServerPlayer player, boolean baby) {
+	private static void biteToDeath(GameTestHelper helper, ServerPlayer player, boolean baby) {
+		moveIntoTheOpen(helper, player);
 		Zombie zombie = EntityTypes.ZOMBIE.create(player.level(), EntitySpawnReason.COMMAND);
 		zombie.snapTo(player.getX() + 1, player.getY(), player.getZ());
 		zombie.setBaby(baby);
 		player.setHealth(1);
 		zombie.doHurtTarget(player.level(), player);
 		requireDead(player);
+	}
+
+	/**
+	 * High above this test, no block shields the player and a blast cannot reach the other player on the ground.
+	 * Away from the test the chunk may not be loaded yet, and explosions miss players there.
+	 */
+	private static void moveIntoTheOpen(GameTestHelper helper, ServerPlayer player) {
+		player.snapTo(helper.absoluteVec(new Vec3(0.5, 100, 0.5)));
 	}
 
 	private static void requireDead(ServerPlayer player) {
