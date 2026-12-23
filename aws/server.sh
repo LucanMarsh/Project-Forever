@@ -2,6 +2,7 @@
 # Runs the Minecraft server on EC2 from your Mac. Needs the AWS CLI. Asks you to sign in when needed.
 #   ./aws/server.sh create                    make the machine (once)
 #   ./aws/server.sh install <you> <friend>    install, or update after a rebuild
+#   ./aws/server.sh address                   use the domain, and start when someone tries to join (once)
 #   ./aws/server.sh start | stop | ip
 #   ./aws/server.sh backup                    copy the world to ~/minecraft-backups
 #   ./aws/server.sh ssh [command]
@@ -14,6 +15,7 @@ export AWS_PROFILE=minecraft AWS_REGION=${AWS_REGION:-us-west-2} AWS_PAGER=""
 # Needs an Intel or AMD type (create uses an x86_64 image) with at least 8 GB, since Minecraft gets 5 GB.
 INSTANCE_TYPE=${INSTANCE_TYPE:-m8a.large}
 ACCOUNT=000000000000
+DOMAIN=example.com
 NAME=minecraft-server
 KEY=~/.ssh/$NAME.pem
 
@@ -114,6 +116,39 @@ install_server() {
   echo "Join at: $ip"
 }
 
+# Needs the domain registered in this account with Route 53, which creates its hosted zone.
+set_up_address() {
+  local id ip zone log_arn profile_arn
+  id=$(instance_id)
+  ip=$(address)
+  zone=$(aws route53 list-hosted-zones-by-name --dns-name "$DOMAIN" --max-items 1 \
+    --query "HostedZones[?Name=='$DOMAIN.'].Id" --output text)
+  zone=${zone#/hostedzone/}
+  [[ $zone == Z* ]] || die "$DOMAIN is not ready in Route 53 yet."
+
+  aws cloudformation deploy --region us-east-1 --stack-name "$NAME" --template-file aws/address.yaml \
+    --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset \
+    --parameter-overrides "Domain=$DOMAIN" "ZoneId=$zone" "InstanceId=$id" "ServerRegion=$AWS_REGION"
+  log_arn=$(stack_output QueryLogArn)
+  profile_arn=$(stack_output ServerProfileArn)
+
+  if [[ -z $(aws route53 list-query-logging-configs --hosted-zone-id "$zone" --query 'QueryLoggingConfigs[].Id' --output text) ]]; then
+    aws route53 create-query-logging-config --hosted-zone-id "$zone" --cloud-watch-logs-log-group-arn "${log_arn%:\*}" > /dev/null
+  fi
+  if [[ $(instance_field IamInstanceProfile.Arn) != "$profile_arn" ]]; then
+    aws ec2 associate-iam-instance-profile --instance-id "$id" --iam-instance-profile "Arn=$profile_arn" > /dev/null
+  fi
+
+  allow_my_ip
+  ssh "${SSH_OPTIONS[@]}" "ec2-user@$ip" "sudo bash -s '$DOMAIN' '$zone'" < aws/setup-address.sh
+  echo "Join at: $DOMAIN"
+}
+
+stack_output() {
+  aws cloudformation describe-stacks --region us-east-1 --stack-name "$NAME" \
+    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+}
+
 backup() {
   local ip file
   ip=$(address)
@@ -124,19 +159,20 @@ backup() {
   [[ $answer == [yY] ]] || exit 1
   # shellcheck disable=SC2029 # nothing here expands on the Mac
   ssh "${SSH_OPTIONS[@]}" "ec2-user@$ip" \
-    'sudo systemctl stop minecraft; sudo tar -C /opt/minecraft -cz world config; code=$?; sudo systemctl start minecraft; exit $code' > "$file.part"
+    'sudo systemctl stop minecraft; sudo tar -C /opt/minecraft -cz world config automodpack/credentials; code=$?; sudo systemctl start minecraft; exit $code' > "$file.part"
   tar -tzf "$file.part" > /dev/null
   mv "$file.part" "$file"
   echo "Saved $file"
 }
 
 case ${1:-} in
-  create|install|start|stop|ip|backup|ssh) sign_in ;;
+  create|install|address|start|stop|ip|backup|ssh) sign_in ;;
 esac
 
 case ${1:-} in
   create) create ;;
   install) shift; install_server "$@" ;;
+  address) set_up_address ;;
   start)
     id=$(instance_id)
     aws ec2 start-instances --instance-ids "$id" > /dev/null

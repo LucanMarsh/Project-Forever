@@ -5,15 +5,17 @@ set -euo pipefail
 
 MC_VERSION=$1 LOADER_VERSION=$2 MOD_JAR=$3 OWNER=$4 FRIEND=$5
 INSTALLER_VERSION=2.0.1
-LIBRARY_MODS="fabric-api lithium ferrite-core chunky"
+# AutoModpack sends the mods to players. It only has pre-releases for this Minecraft version, so its version is fixed here.
+LIBRARY_MODS="fabric-api lithium ferrite-core chunky automodpack:5.0.0-rc.10"
 DIR=/opt/minecraft
 
-# Downloads the newest release of a Modrinth mod for this Minecraft version and checks its hash.
+# Downloads a Modrinth mod for this Minecraft version and checks its hash. Takes the newest release unless given name:version.
 download_mod() {
   python3 - "$1" "$MC_VERSION" "$2" <<'EOF'
 import hashlib, json, pathlib, sys, urllib.parse, urllib.request
 
-slug, game, folder = sys.argv[1:]
+mod, game, folder = sys.argv[1:]
+slug, _, wanted = mod.partition(":")
 
 def get(url):
     request = urllib.request.Request(url, headers={"User-Agent": "minecraft-server-setup"})
@@ -22,9 +24,9 @@ def get(url):
 
 query = urllib.parse.urlencode({"loaders": '["fabric"]', "game_versions": json.dumps([game])})
 versions = json.loads(get(f"https://api.modrinth.com/v2/project/{slug}/version?{query}"))
-release = next((v for v in versions if v["version_type"] == "release"), None)
+release = next((v for v in versions if (v["version_number"] == wanted if wanted else v["version_type"] == "release")), None)
 if release is None:
-    sys.exit(f"{slug} has no release for Minecraft {game} yet. Nothing was changed.")
+    sys.exit(f"{slug} has no {wanted or 'release'} for Minecraft {game} yet. Nothing was changed.")
 file = next((f for f in release["files"] if f["primary"]), release["files"][0])
 data = get(file["url"])
 if hashlib.sha512(data).hexdigest() != file["hashes"]["sha512"]:
@@ -45,7 +47,7 @@ curl -fsSL -o "$staging/server" \
 
 dnf install -y -q java-25-amazon-corretto-headless
 id minecraft &>/dev/null || useradd --system --create-home --home-dir "$DIR" minecraft
-mkdir -p "$DIR/mods" "$DIR/backups"
+mkdir -p "$DIR/mods" "$DIR/backups" "$DIR/automodpack"
 
 if ! grep -qs '^eula=true' "$DIR/eula.txt"; then
   read -rp "Do you accept the Minecraft EULA (https://aka.ms/MinecraftEULA)? [y/N] " answer
@@ -70,6 +72,18 @@ white-list=true
 enforce-whitelist=true
 view-distance=10
 simulation-distance=6
+EOF
+fi
+if [[ ! -f $DIR/automodpack/server.toml ]]; then
+  # Players get every mod except Chunky, which only builds the map.
+  cat > "$DIR/automodpack/server.toml" <<'EOF'
+[modpack]
+name = "Project Forever"
+exclude = ["mods/chunky.jar"]
+
+[groups.main]
+from-server = ["mods/*.jar"]
+selection = "REQUIRED"
 EOF
 fi
 chown -R minecraft:minecraft "$DIR"

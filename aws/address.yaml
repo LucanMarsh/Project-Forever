@@ -1,0 +1,143 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Starts the Minecraft server when someone looks up its address, and lets the server update that address.
+  Deployed by server.sh in us-east-1, the only region that receives Route 53 query logs.
+
+Parameters:
+  Domain: {Type: String}
+  ZoneId: {Type: String}
+  InstanceId: {Type: String}
+  ServerRegion: {Type: String}
+
+Resources:
+  # Minecraft asks for this record before it connects. Web crawlers do not, so they cannot start the server.
+  MinecraftRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref ZoneId
+      Name: !Sub "_minecraft._tcp.${Domain}."
+      Type: SRV
+      TTL: "30"
+      ResourceRecords: [!Sub "0 0 25565 ${Domain}."]
+
+  QueryLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/route53/${Domain}"
+      RetentionInDays: 7
+
+  QueryLogPolicy:
+    Type: AWS::Logs::ResourcePolicy
+    Properties:
+      PolicyName: minecraft-server-query-log
+      PolicyDocument: !Sub >-
+        {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "route53.amazonaws.com"},
+        "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": "${QueryLog.Arn}",
+        "Condition": {"StringEquals": {"aws:SourceAccount": "${AWS::AccountId}"}}}]}
+
+  StartOnLookup:
+    Type: AWS::Logs::SubscriptionFilter
+    DependsOn: LogsMayStart
+    Properties:
+      LogGroupName: !Ref QueryLog
+      FilterPattern: "[version, time, zone, name, type=SRV, ...]"
+      DestinationArn: !GetAtt StartFunction.Arn
+
+  LogsMayStart:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref StartFunction
+      Action: lambda:InvokeFunction
+      Principal: logs.amazonaws.com
+      SourceArn: !GetAtt QueryLog.Arn
+      SourceAccount: !Ref AWS::AccountId
+
+  StartFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: Starts the Minecraft server
+      Runtime: python3.13
+      Handler: index.handler
+      Timeout: 240
+      Role: !GetAtt StartRole.Arn
+      LoggingConfig: {LogGroup: !Ref StartLog}
+      Environment:
+        Variables:
+          HOST: !Sub "_minecraft._tcp.${Domain}"
+          INSTANCE_ID: !Ref InstanceId
+          SERVER_REGION: !Ref ServerRegion
+      Code:
+        ZipFile: |
+          import base64, gzip, json, os
+          import boto3
+
+          ec2 = boto3.client("ec2", region_name=os.environ["SERVER_REGION"])
+
+          def handler(event, context):
+              log = json.loads(gzip.decompress(base64.b64decode(event["awslogs"]["data"])))
+              # Fields: version, time, zone, name, type... Some resolvers mix upper and lower case in the name.
+              names = {entry["message"].split()[3].lower().rstrip(".") for entry in log["logEvents"]}
+              if os.environ["HOST"].lower() not in names:
+                  return
+              ids = [os.environ["INSTANCE_ID"]]
+              state = ec2.describe_instances(InstanceIds=ids)["Reservations"][0]["Instances"][0]["State"]["Name"]
+              print(f"Someone looked up the server, which is {state}")
+              if state == "stopping":
+                  ec2.get_waiter("instance_stopped").wait(InstanceIds=ids, WaiterConfig={"Delay": 5, "MaxAttempts": 40})
+              if state in ("stopping", "stopped"):
+                  ec2.start_instances(InstanceIds=ids)
+                  print("Started it")
+
+  StartLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 30}
+
+  StartRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: start-minecraft-server
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ec2:StartInstances
+                Resource: !Sub "arn:aws:ec2:${ServerRegion}:${AWS::AccountId}:instance/${InstanceId}"
+              - Effect: Allow
+                Action: ec2:DescribeInstances
+                Resource: "*"
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt StartLog.Arn
+
+  # Lets the server point the domain at itself, and nothing else.
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: update-minecraft-address
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: route53:ChangeResourceRecordSets
+                Resource: !Sub "arn:aws:route53:::hostedzone/${ZoneId}"
+                Condition:
+                  ForAllValues:StringEquals:
+                    route53:ChangeResourceRecordSetsNormalizedRecordNames: [!Ref Domain]
+                    route53:ChangeResourceRecordSetsRecordTypes: [A]
+                    route53:ChangeResourceRecordSetsActions: [UPSERT]
+
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref ServerRole]}
+
+Outputs:
+  QueryLogArn: {Value: !GetAtt QueryLog.Arn}
+  ServerProfileArn: {Value: !GetAtt ServerProfile.Arn}
